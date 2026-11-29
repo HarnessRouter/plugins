@@ -86,6 +86,17 @@ class CloudScopeTest(unittest.TestCase):
                     for n, line in enumerate(p.read_text().splitlines(), 1) if forbidden.search(line)]
         self.assertEqual(failures, [])
 
+    def test_per_task_reasoning_and_session_share_are_documented(self):
+        # Builders read the Skill, not the protocol: a team that found reasoning_effort only on the
+        # Harness concluded it could not be set per task, and one that wanted a run link to paste
+        # into a report did not know a session can be shared. Both are served; both must be listed.
+        api = (SKILL_ROOT / "references" / "api-reference.md").read_text()
+        self.assertIn('| `reasoning` | optional | `{"effort": "<level>"}`', api)
+        self.assertIn("It wins over the Harness's `reasoning_effort`", api)
+        self.assertIn("### POST /v1/sessions/{session_id}/share", api)
+        self.assertIn('`{"enabled": false}` takes it back', api)
+        self.assertIn("every file in the session's working directory", api)
+
     def test_skill_relative_markdown_links_resolve(self):
         markdown_files = [SKILL_ROOT / "SKILL.md", *sorted((SKILL_ROOT / "references").glob("*.md"))]
         failures = []
