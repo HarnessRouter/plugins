@@ -6,6 +6,7 @@
 - Enforce identity and tenancy
 - Return safe product data
 - Test the real product path
+- Preflight on the production host
 
 ## Handle secrets
 
@@ -85,3 +86,27 @@ customer's private data, tell the user before shipping.
 
 A direct API call or the template's `e2e` check diagnoses one layer; it does not complete the
 feature.
+
+## Preflight on the production host
+
+A product that works locally can still fail live, and a page that loads proves nothing about the
+agent behind it. Before going live, and in every deploy step, run from the host that will serve
+the product, with its own `HR_API_KEY`:
+
+```bash
+python3 scripts/check_contract.py --harness <the Harness id the product uses>
+```
+
+Exit 0: the key works from this host, the Harness exists, and its model is available on its base.
+Exit 2 names what stops it in `blocked`:
+
+| `blocked` | What to fix |
+|---|---|
+| `connection_unavailable` | This host cannot reach the API at all (DNS, egress rules, network). |
+| `refused_before_api_http_<n>` | Something in front of the API answered, not the API: a proxy, a firewall, the hosting platform. Fix the host or its route. |
+| `refused_<code>` | The API refused this host or key; `blocked_message` is its sentence. For example, a request relayed through an intermediary the API does not accept. Move the call to a server that calls the API directly. |
+| `key_rejected_http_401` | The key on this host is missing or wrong. |
+| `harness_not_found` | The id is wrong, or the Harness is not in this key's Workspace. |
+| `harness_model_unavailable` | The Harness's model is not offered on its base for this account now. Choose another model. |
+
+Treat exit 2 as a failed deploy: the product's first visitor would meet the same failure.
