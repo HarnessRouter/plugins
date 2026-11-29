@@ -86,6 +86,13 @@ class CloudScopeTest(unittest.TestCase):
                     for n, line in enumerate(p.read_text().splitlines(), 1) if forbidden.search(line)]
         self.assertEqual(failures, [])
 
+    def test_the_stream_reference_names_the_keepalive_comment(self):
+        # The server sends ": keepalive" after 15 s of silence; the reference said the stream held
+        # only data: frames, so a builder who saw no heartbeat asked for one that already exists.
+        runtime = (SKILL_ROOT / "references" / "runtime-integration.md").read_text()
+        self.assertIn("`: keepalive`", runtime)
+        self.assertNotIn("made only of `data:` frames", runtime)
+
     def test_skill_relative_markdown_links_resolve(self):
         markdown_files = [SKILL_ROOT / "SKILL.md", *sorted((SKILL_ROOT / "references").glob("*.md"))]
         failures = []

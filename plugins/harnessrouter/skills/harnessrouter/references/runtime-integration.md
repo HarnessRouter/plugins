@@ -64,9 +64,12 @@ the task record's `userId` / `user_id`.
 
 ## Stream events and where the data is
 
-The stream is Server-Sent Events made only of `data:` frames separated by a blank line; each data
-payload is one JSON event with `type` and an increasing `sequence_number`. No `event:` lines and
-no `[DONE]` frame were seen; ignore either if one appears, and ignore any unknown `type`.
+The stream is Server-Sent Events: `data:` frames separated by a blank line, each payload one JSON
+event with `type` and an increasing `sequence_number`. While the agent is quiet (a long tool run,
+the model thinking) the server sends a comment frame, `: keepalive`, after 15 seconds with no
+event, so proxies do not close the connection. A comment carries no event: skip it, and read it
+only as a sign the task is still running. No `event:` lines and no `[DONE]` frame were seen; ignore
+either if one appears, and ignore any unknown `type`.
 
 | Event | Where the data is | Product behavior |
 |---|---|---|
