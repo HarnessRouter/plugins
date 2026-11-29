@@ -86,6 +86,18 @@ class CloudScopeTest(unittest.TestCase):
                     for n, line in enumerate(p.read_text().splitlines(), 1) if forbidden.search(line)]
         self.assertEqual(failures, [])
 
+    def test_nextjs_key_file_is_kept_out_of_the_server_build(self):
+        # Next.js copies the files a server route reads into its build output. Measured on 16.4.6:
+        # the Skill's loader and the template's loadApiKey both put .env.harnessrouter, key and all,
+        # into .next/standalone with Turbopack and with webpack, until next.config excluded it.
+        # A turbopackIgnore comment alone stopped Turbopack but not webpack, so the exclusion is
+        # what the reference has to keep.
+        key_setup = (SKILL_ROOT / "references" / "key-setup.md").read_text()
+        self.assertIn("outputFileTracingExcludes: { '*': ['./.env.harnessrouter'] }", key_setup)
+        self.assertIn("grep -rl env.harnessrouter .next --include='*.nft.json'", key_setup)
+        acceptance = (SKILL_ROOT / "references" / "security-and-testing.md").read_text()
+        self.assertIn(".next/**/*.nft.json", acceptance)
+
     def test_skill_relative_markdown_links_resolve(self):
         markdown_files = [SKILL_ROOT / "SKILL.md", *sorted((SKILL_ROOT / "references").glob("*.md"))]
         failures = []
