@@ -92,6 +92,7 @@ class CloudScopeTest(unittest.TestCase):
         api = (SKILL_ROOT / "references" / "api-reference.md").read_text()
         self.assertIn("`spend_usd` and `usage` are the session's totals across all its tasks", api)
         self.assertIn("`elapsed` is\nthe latest task's seconds only", api)
+        self.assertIn("the cost is unknown,\nnot zero", api)
 
     def test_skill_relative_markdown_links_resolve(self):
         markdown_files = [SKILL_ROOT / "SKILL.md", *sorted((SKILL_ROOT / "references").glob("*.md"))]
