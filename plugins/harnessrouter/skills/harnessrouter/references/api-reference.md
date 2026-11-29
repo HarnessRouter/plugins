@@ -426,6 +426,11 @@ Abridged; items carry more fields, which you ignore. `spend_usd` and `created_at
 `status` observed: `done`, `cancelled`. Here `spend_usd` and `created_at` are strings; parse them
 as numbers.
 
+A session holds every task in it, and its fields do not all count the same span. In the list and
+here, `spend_usd` and `usage` are the session's totals across all its tasks, while `elapsed` is
+the latest task's seconds only. Do not divide one by the other. For each task's own time, read the
+turn's `elapsed` in `GET /v1/sessions/{session_id}/turns`; sum those for the session's.
+
 ### GET /v1/sessions/{session_id}/turns
 
 ```json
