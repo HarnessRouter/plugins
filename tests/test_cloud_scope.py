@@ -86,6 +86,14 @@ class CloudScopeTest(unittest.TestCase):
                     for n, line in enumerate(p.read_text().splitlines(), 1) if forbidden.search(line)]
         self.assertEqual(failures, [])
 
+    def test_the_preflight_is_documented_where_a_team_goes_live(self):
+        # A team found its live site silent only when a visitor asked a question: the page loaded, the
+        # agent behind it was refused. The preflight names the three causes; the reference must say to run it.
+        sec = (SKILL_ROOT / "references" / "security-and-testing.md").read_text()
+        self.assertIn("python3 scripts/check_contract.py --harness", sec)
+        for blocked in ("connection_unavailable", "refused_before_api_http_", "harness_not_found", "harness_model_unavailable"):
+            self.assertIn(f"`{blocked}", sec)
+
     def test_skill_relative_markdown_links_resolve(self):
         markdown_files = [SKILL_ROOT / "SKILL.md", *sorted((SKILL_ROOT / "references").glob("*.md"))]
         failures = []

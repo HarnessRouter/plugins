@@ -97,7 +97,7 @@ and never claim Cloud completion from mocks.
 
 | Code | Use |
 |---|---|
-| `scripts/check_contract.py` | Discovery, then read-only contract check. Exit 0 ok, 1 drift, 2 blocked |
+| `scripts/check_contract.py` | Discovery, then read-only contract check; `--harness <id>` on the production host is the preflight (security-and-testing.md). Exit 0 ok, 1 drift, 2 blocked |
 | `scripts/key_setup.py` | `check`, `collect` (macOS hidden prompt), `replace`, `verify` |
 | `scripts/harness_config.py` | `ensure` (reuse by name, or create with memory), `update` (fetch, full PUT, re-read), `show`; keeps `harnessrouter.json` |
 | `templates/node/` | `harnessrouter.ts` adapter, `harnessrouter.test.ts` (`node --test <file>`: name the file, a folder argument finds no `.ts` tests), `e2e.ts` live check |
