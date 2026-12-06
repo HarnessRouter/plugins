@@ -15,7 +15,7 @@ existing sessions to learn a shape.
 - Catalog: `GET /v1/bases`, `GET /v1/models`, `GET /v1/harnesses/{id}/models`
 - Harnesses: list, create, get, replace, delete, memory
 - Responses: start (stream, background, blocking), get, cancel
-- Sessions: list, get, turns, files, cancel
+- Sessions: list, get, turns, files, cancel, share
 - Container files: content and `/pdf`
 - Files upload: `POST /v1/files`, `DELETE /v1/files/{id}`
 - Tool secrets: `PUT` and `DELETE /v1/mcp-secrets/{name}`
@@ -58,6 +58,9 @@ request path, not as a missing resource.
 |---|---|---|
 | 400 | `unsupported_protocol_version` | The `UHP-Version` is not served. `error.detail.supported` lists the ones that are. |
 | 401 | `invalid_credential` | Key missing or wrong. Do not retry; see key-setup.md. |
+| 402 | `no_credit` | The organization's HarnessRouter credit is used up: the balance is spent, the free trial's minutes or memory are used or the trial has ended, or the day's free requests are gone. Do not retry; every new task is refused the same way until someone adds credit or chooses a plan in the console's Billing. Pause scheduled work instead of retrying it. |
+| 402 | `no_key` | This model has to run on the organization's own provider key, and no key that serves it is connected. Do not retry; add a key under Bring Your Own Key, or choose a model the account can run. |
+| 402 | `cost_cap` | A follow-up on a session that already spent its `max_cost_usd`. Raise the limit on the Harness or the request, or start a new session. |
 | 404 | `harness_not_found`, `response_not_found`, `session_not_found`, `secret_not_found` | Gone, or not in this key's Workspace (the same answer for both). |
 | 409 | `conflict` | `Idempotency-Key` reused with a different body. |
 | 409 | `session_busy` | A follow-up was sent while the session's last turn still runs. Wait for its terminal status, then send it. |
@@ -67,6 +70,13 @@ request path, not as a missing resource.
 | 422 | `invalid_request` | Body did not validate. `error.param` names the field. |
 | 422 | `model_not_available` | `default_model` is not offered on that base; `error.detail.offered` lists the models. |
 | 422 | `unsupported_base` | `base` is not a base id; `error.detail.supported` lists them. |
+| 429 | `one_at_a_time` | The free plan runs a limited number of tasks at once. Wait for a running task to reach a terminal status, then send it again. |
+| 503 | `server_error` | The service could not check the account just now. Retry with backoff and the same `Idempotency-Key`. |
+
+`402` is never worth an automatic retry: nothing changes until a person acts. Show the message's
+plain sentence and a link to the page it names (Billing, Bring Your Own Key, the Harness settings).
+A task that starts and then stops for money or a budget is not refused like this; it ends
+`incomplete` or `failed`, see "Why a task ended" below.
 
 ## Discovery
 
@@ -328,6 +338,7 @@ Follow-up on the same result (the canonical body):
 | neither | | Blocks until the task ends and answers the final response object. |
 | `max_step`, `timeout_seconds`, `max_cost_usd` | optional | Per-task budgets; otherwise the Harness's, otherwise `runtimeDefaults`. |
 | `model` | optional | Overrides the Harness's `default_model` for this task. |
+| `reasoning` | optional | `{"effort": "<level>"}`: how much the model thinks on this task. It wins over the Harness's `reasoning_effort`. Levels: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`; another value is refused (`400`). Use the levels the model lists under `reasoning` in `GET /v1/bases`: a model with an empty list takes none, and a level it does not take is not applied. One Harness can then offer a quick and a thorough mode. |
 | Header `Idempotency-Key` | recommended | Same key plus same body replays the first task's result without running it again (as a 2-frame stream when `stream` is true, as JSON otherwise). Same key with a different body: `409 conflict`. |
 
 A follow-up continues after the session's latest turn whatever `previous_response_id` names; it
@@ -377,10 +388,54 @@ Answered by `GET /v1/responses/{id}`, by a blocking `POST`, and inside the termi
 - Each file the task made or changed is a `container_file_citation` annotation on the last message.
   Here `filename` is the path relative to the working directory (`site/index.html`).
 - `status`: `in_progress`, `completed`, `incomplete`, `failed`, `cancelled`. Terminal: the last four.
-- `incomplete_details.reason` observed: `max_steps`, `timeout`.
+- `incomplete_details.reason` says why a task stopped early; see "Why a task ended" below.
+- `reasoning` is `null` when the task asked for no level (neither the request nor the Harness).
+  Otherwise it is `{"effort": "<what was asked>", "applied": "<what the provider was sent>"}`;
+  `applied: "default"` means the level was not applied and the model ran as it does without one.
 - `served_model` may be `null` or a provider-qualified id such as `anthropic/claude-haiku-4.5`.
 - Tool names differ by base (`write`, `bash` on `dsh`; `Write`, `Bash` on `claude-code`).
 - `metadata.session_id` is the session to persist.
+
+### Why a task ended
+
+A terminal response that is not `completed` says why in a field. Branch on these codes, never on
+the sentence next to them: the wording changes, the codes do not.
+
+`incomplete` keeps the work done so far. `incomplete_details` is `{"reason": …}` and, for some
+reasons, a `detail` sentence to show the user.
+
+| `incomplete_details.reason` | Meaning | Can continuing succeed? |
+|---|---|---|
+| `max_steps` | The task used its `max_step` budget. | Yes: Continue, or raise the budget. |
+| `timeout` | The task used its `timeout_seconds`. | Yes: Continue, or raise the budget. |
+| `cost_cap` | The task reached its `max_cost_usd`. | Only after the limit is raised; otherwise start a new session. |
+| `cost_cap_unread` | Its spend could not be confirmed, so it was stopped before it could pass its limit. | Yes, once the service answers again. |
+| `balance_exhausted` | The organization's credit ran out while the task ran. | No, until credit is added (the same condition as `402 no_credit`). |
+| `plan_time_limit` | The task reached its plan's time limit for one task. | No, until the plan changes; split the work into smaller tasks. |
+
+`failed` carries `error`: `{"type": "harness_error", "code": …, "message": …, "detail": …}`. The
+stream sends the same object on `response.failed`, and `GET /v1/responses/{id}` returns it after a
+reload.
+
+| `error.code` | Meaning |
+|---|---|
+| `provider_error` | The model's provider failed or refused the task. |
+| `harness_unavailable` | No sandbox could be started for the task; nothing reached a provider. Retry later. |
+| `turn_failed` | Any other failure. |
+
+When the task ran on the organization's own provider key and the provider turned it down,
+`error.detail` says how, so automatic retries can stop:
+
+| `error.detail.reason` | `error.detail.retryable` | Action |
+|---|---|---|
+| `provider_key_refused` | `false` | The provider would not take the key. Replace it under Bring Your Own Key. |
+| `provider_model_refused` | `false` | The key works but may not use this model. Choose another model or change the provider account. |
+| `provider_quota_exhausted` | `false` | The account behind the key has no credit or quota left. Add it at the provider. |
+| `provider_rate_limited` | `true` | Too many requests for now. Wait `error.detail.retry_after_seconds` when present, then send it again. |
+
+No `detail.reason` means the failure has no finer code; show the message and let the user decide.
+These provider codes are about the organization's own key. The organization's HarnessRouter credit
+is `402 no_credit` at the start and `balance_exhausted` partway.
 
 ### GET /v1/responses/{id}
 
@@ -478,6 +533,22 @@ Stops whatever the session is running.
 
 An open stream for that task then ends with `response.failed` whose `response.status` is
 `"cancelled"`.
+
+### POST /v1/sessions/{session_id}/share
+
+Publishes a read-only view of the session that anyone with the link can open, without a key.
+No body (or `{"enabled": true}`) publishes; `{"enabled": false}` takes it back. Publishing again
+reuses the same token.
+
+```json
+{"object": "session.share", "enabled": true, "token": "shr…", "id": "shr…", "url": "/share/shr…"}
+```
+
+`GET` on the same path answers the same object. `url` is a path: the page people open is that
+path on the HarnessRouter console's address, and the API host answers the same path with JSON. The link
+shows the whole conversation and every file in the session's working directory, so share only a
+session the user chose to make public, and say so where the link is created. Once it is taken
+back, the link answers `404`.
 
 ## Container files
 
