@@ -98,6 +98,26 @@ class CloudScopeTest(unittest.TestCase):
         acceptance = (SKILL_ROOT / "references" / "security-and-testing.md").read_text()
         self.assertIn(".next/**/*.nft.json", acceptance)
 
+    def test_codes_a_client_branches_on_are_documented(self):
+        # A client that cannot find a code in the reference falls back to matching the message,
+        # and breaks the day the wording changes. Each code here is one the service sends for a
+        # task that is refused, stops early or fails; removing one from the reference fails this.
+        api = (SKILL_ROOT / "references" / "api-reference.md").read_text()
+        refused = {"no_credit": "402", "no_key": "402", "cost_cap": "402", "one_at_a_time": "429"}
+        for code, status in refused.items():
+            self.assertTrue(re.search(rf"\| {status} \| `{code}` \|", api), f"{status} {code} is missing from the error table")
+        for reason in ("max_steps", "timeout", "cost_cap", "cost_cap_unread", "balance_exhausted", "plan_time_limit"):
+            self.assertTrue(re.search(rf"\| `{reason}` \|", api), f"incomplete reason {reason} is missing")
+        for code in ("provider_error", "harness_unavailable", "turn_failed"):
+            self.assertTrue(re.search(rf"\| `{code}` \|", api), f"failed error.code {code} is missing")
+        retryable = {"provider_key_refused": "false", "provider_model_refused": "false",
+                     "provider_quota_exhausted": "false", "provider_rate_limited": "true"}
+        for reason, flag in retryable.items():
+            self.assertTrue(re.search(rf"\| `{reason}` \| `{flag}` \|", api), f"{reason} must say retryable {flag}")
+        runtime = (SKILL_ROOT / "references" / "runtime-integration.md").read_text()
+        self.assertIn("error.detail.retryable", runtime)
+        self.assertIn('"Why a task ended"', runtime)
+
     def test_skill_relative_markdown_links_resolve(self):
         markdown_files = [SKILL_ROOT / "SKILL.md", *sorted((SKILL_ROOT / "references").glob("*.md"))]
         failures = []

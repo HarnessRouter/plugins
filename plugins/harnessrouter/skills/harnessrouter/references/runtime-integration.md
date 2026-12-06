@@ -80,8 +80,8 @@ no `[DONE]` frame were seen; ignore either if one appears, and ignore any unknow
 | `response.content_part.added` / `.done` | `event.part` (`output_text` with `text`, `annotations`) | Skip. |
 | `response.output_text.annotation.added` | `event.annotation`: `type: "container_file_citation"`, `container_id`, `file_id`, `filename` (relative path), `download_url`, `start_index`, `end_index` | Note a produced file. |
 | `response.completed` | `event.response` = the full response object (same as `GET /v1/responses/{id}`) | Persist it, take the answer from the last `message` item, refresh files. |
-| `response.incomplete` | `event.response`; `event.response.incomplete_details.reason` (`max_steps`, `timeout`) | Keep the partial result, offer Continue. |
-| `response.failed` | `event.response`; check `event.response.status` | `"cancelled"` means the task was cancelled. `"failed"`: show a plain failure message. |
+| `response.incomplete` | `event.response`; `event.response.incomplete_details.reason` (codes in api-reference.md, "Why a task ended") | Keep the partial result. Offer Continue for `max_steps` and `timeout`; for `balance_exhausted` or `cost_cap`, point to Billing or the limit instead. |
+| `response.failed` | `event.response`; check `event.response.status` and `event.response.error` | `"cancelled"` means the task was cancelled. `"failed"`: show a plain failure message, and decide any retry from `error.code` and `error.detail.retryable` (api-reference.md, "Why a task ended"). |
 
 The answer is the `output_text` of the LAST `message` item of the terminal response; earlier
 message items are progress notes ("I'll write the file now").
@@ -221,3 +221,8 @@ the terminal event). The same key with another body answers `409 conflict`.
   read, and treat a quiet stream as still running.
 - Branch on `error.code` from the envelope in api-reference.md. Show users plain sentences, never
   upstream messages or ids. Retry only what api-reference.md says is retryable.
+- A `402` (`no_credit`, `no_key`, `cost_cap`) waits for a person: do not retry it on a timer.
+  Mark the job blocked, tell the user what to change, and let them start it again.
+- A finished task's outcome is in the response, not the HTTP status: `incomplete_details.reason`
+  for an early stop, `error.code` and `error.detail` for a failure. Retry a failed task
+  automatically only when `error.detail.retryable` is `true`.
