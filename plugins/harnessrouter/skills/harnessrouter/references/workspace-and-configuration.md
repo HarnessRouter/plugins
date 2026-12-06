@@ -94,7 +94,8 @@ The service provisions an agent's memory; this Skill only says whether the agent
 
 The defaults above were read on 2026-10-21; read `runtimeDefaults` again before enforcing them as
 product policy. A task that hits a step or time budget ends `incomplete` with
-`incomplete_details.reason` `max_steps` or `timeout`. Set budgets that fit the job (a support reply
+`incomplete_details.reason` `max_steps` or `timeout`; one that reaches its cost cap ends with
+`cost_cap` (all reasons: api-reference.md, "Why a task ended"). Set budgets that fit the job (a support reply
 needs far fewer than 400 steps), and send per-task values in the request when one user action
 needs a tighter cap.
 

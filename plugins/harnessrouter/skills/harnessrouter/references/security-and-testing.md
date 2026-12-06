@@ -65,7 +65,9 @@ the renderer. Verify as applicable:
 - the signed preview (relative assets load, a tampered or expired token fails, the page cannot
   reach the product's cookies), downloads, and the unknown-type fallback;
 - idempotent retry: the same key and body replay, never a second run;
-- no key in browser bundles, logs, screenshots, generated files, or the transcript;
+- no key in browser bundles, logs, screenshots, generated files, or the transcript, and no key file in
+  the server build's traced output (Next.js: no `.env.harnessrouter` in `.next/**/*.nft.json` or
+  `.next/standalone/`; see key-setup.md);
 - a second user cannot read, continue, cancel, preview, or download the first user's work;
 - memory, when `ensure` printed a `per_user` memory: a task without `user` gets no memory, and a
   task with user A never recalls user B's facts (below);
