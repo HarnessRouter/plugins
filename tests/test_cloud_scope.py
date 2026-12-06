@@ -93,6 +93,57 @@ class CloudScopeTest(unittest.TestCase):
         self.assertIn("`: keepalive`", runtime)
         self.assertNotIn("made only of `data:` frames", runtime)
 
+    def test_session_totals_and_latest_task_fields_are_told_apart(self):
+        # A team reconciling its records found spend_usd summed over the session while elapsed was
+        # the latest task's only; the examples show them side by side, so the reference has to say so.
+        api = (SKILL_ROOT / "references" / "api-reference.md").read_text()
+        self.assertIn("`spend_usd` and `usage` are the session's totals across all its tasks", api)
+        self.assertIn("`elapsed` is\nthe latest task's seconds only", api)
+        self.assertIn("the cost is unknown,\nnot zero", api)
+
+    def test_per_task_reasoning_and_session_share_are_documented(self):
+        # Builders read the Skill, not the protocol: a team that found reasoning_effort only on the
+        # Harness concluded it could not be set per task, and one that wanted a run link to paste
+        # into a report did not know a session can be shared. Both are served; both must be listed.
+        api = (SKILL_ROOT / "references" / "api-reference.md").read_text()
+        self.assertIn('| `reasoning` | optional | `{"effort": "<level>"}`', api)
+        self.assertIn("It wins over the Harness's `reasoning_effort`", api)
+        self.assertIn("### POST /v1/sessions/{session_id}/share", api)
+        self.assertIn('`{"enabled": false}` takes it back', api)
+        self.assertIn("every file in the session's working directory", api)
+
+    def test_nextjs_key_file_is_kept_out_of_the_server_build(self):
+        # Next.js copies the files a server route reads into its build output. Measured on 16.4.6:
+        # the Skill's loader and the template's loadApiKey both put .env.harnessrouter, key and all,
+        # into .next/standalone with Turbopack and with webpack, until next.config excluded it.
+        # A turbopackIgnore comment alone stopped Turbopack but not webpack, so the exclusion is
+        # what the reference has to keep.
+        key_setup = (SKILL_ROOT / "references" / "key-setup.md").read_text()
+        self.assertIn("outputFileTracingExcludes: { '*': ['./.env.harnessrouter'] }", key_setup)
+        self.assertIn("grep -rl env.harnessrouter .next --include='*.nft.json'", key_setup)
+        acceptance = (SKILL_ROOT / "references" / "security-and-testing.md").read_text()
+        self.assertIn(".next/**/*.nft.json", acceptance)
+
+    def test_codes_a_client_branches_on_are_documented(self):
+        # A client that cannot find a code in the reference falls back to matching the message,
+        # and breaks the day the wording changes. Each code here is one the service sends for a
+        # task that is refused, stops early or fails; removing one from the reference fails this.
+        api = (SKILL_ROOT / "references" / "api-reference.md").read_text()
+        refused = {"no_credit": "402", "no_key": "402", "cost_cap": "402", "one_at_a_time": "429"}
+        for code, status in refused.items():
+            self.assertTrue(re.search(rf"\| {status} \| `{code}` \|", api), f"{status} {code} is missing from the error table")
+        for reason in ("max_steps", "timeout", "cost_cap", "cost_cap_unread", "balance_exhausted", "plan_time_limit"):
+            self.assertTrue(re.search(rf"\| `{reason}` \|", api), f"incomplete reason {reason} is missing")
+        for code in ("provider_error", "harness_unavailable", "turn_failed"):
+            self.assertTrue(re.search(rf"\| `{code}` \|", api), f"failed error.code {code} is missing")
+        retryable = {"provider_key_refused": "false", "provider_model_refused": "false",
+                     "provider_quota_exhausted": "false", "provider_rate_limited": "true"}
+        for reason, flag in retryable.items():
+            self.assertTrue(re.search(rf"\| `{reason}` \| `{flag}` \|", api), f"{reason} must say retryable {flag}")
+        runtime = (SKILL_ROOT / "references" / "runtime-integration.md").read_text()
+        self.assertIn("error.detail.retryable", runtime)
+        self.assertIn('"Why a task ended"', runtime)
+
     def test_skill_relative_markdown_links_resolve(self):
         markdown_files = [SKILL_ROOT / "SKILL.md", *sorted((SKILL_ROOT / "references").glob("*.md"))]
         failures = []
