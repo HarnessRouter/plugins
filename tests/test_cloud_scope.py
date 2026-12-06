@@ -86,6 +86,14 @@ class CloudScopeTest(unittest.TestCase):
                     for n, line in enumerate(p.read_text().splitlines(), 1) if forbidden.search(line)]
         self.assertEqual(failures, [])
 
+    def test_session_totals_and_latest_task_fields_are_told_apart(self):
+        # A team reconciling its records found spend_usd summed over the session while elapsed was
+        # the latest task's only; the examples show them side by side, so the reference has to say so.
+        api = (SKILL_ROOT / "references" / "api-reference.md").read_text()
+        self.assertIn("`spend_usd` and `usage` are the session's totals across all its tasks", api)
+        self.assertIn("`elapsed` is\nthe latest task's seconds only", api)
+        self.assertIn("the cost is unknown,\nnot zero", api)
+
     def test_per_task_reasoning_and_session_share_are_documented(self):
         # Builders read the Skill, not the protocol: a team that found reasoning_effort only on the
         # Harness concluded it could not be set per task, and one that wanted a run link to paste
