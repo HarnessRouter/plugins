@@ -113,6 +113,25 @@ export function hrApiKey(): string {
 Use it only in route handlers or server actions that run on the Node runtime
 (`export const runtime = 'nodejs'`).
 
+Keep the file out of the server build. Next.js traces the files a server route reads and copies
+them into its output. On Next.js 16.4.6, with Turbopack and with webpack alike, a build with
+`output: 'standalone'` copied `.env.harnessrouter`, key included, into `.next/standalone/`. Both
+the loader above and the Node template's `loadApiKey` were copied. Anything that deploys traced
+files (a standalone image, Vercel) would then ship the key. Exclude it in `next.config`:
+
+```js
+// next.config.js (or the same key in next.config.ts)
+module.exports = {
+  outputFileTracingExcludes: { '*': ['./.env.harnessrouter'] },
+};
+```
+
+Then build and check: `grep -rl env.harnessrouter .next --include='*.nft.json'` prints nothing,
+and `.next/standalone/.env.harnessrouter` does not exist. A `/* turbopackIgnore: true */` comment
+on the path is not enough: it stops Turbopack's trace but not webpack's. In production, set
+`HR_API_KEY` in the host's secret settings, and do not put the file on the machine that builds
+for production.
+
 FastAPI (or any Python server):
 
 ```python
