@@ -86,6 +86,14 @@ class CloudScopeTest(unittest.TestCase):
                     for n, line in enumerate(p.read_text().splitlines(), 1) if forbidden.search(line)]
         self.assertEqual(failures, [])
 
+    def test_the_preflight_is_documented_where_a_team_goes_live(self):
+        # A team found its live site silent only when a visitor asked a question: the page loaded, the
+        # agent behind it was refused. The preflight names the three causes; the reference must say to run it.
+        sec = (SKILL_ROOT / "references" / "security-and-testing.md").read_text()
+        self.assertIn("python3 scripts/check_contract.py --harness", sec)
+        for blocked in ("connection_unavailable", "refused_before_api_http_", "harness_not_found", "harness_model_unavailable"):
+            self.assertIn(f"`{blocked}", sec)
+
     def test_the_stream_reference_names_the_keepalive_comment(self):
         # The server sends ": keepalive" after 15 s of silence; the reference said the stream held
         # only data: frames, so a builder who saw no heartbeat asked for one that already exists.
