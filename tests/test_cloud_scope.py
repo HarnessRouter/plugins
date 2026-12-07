@@ -101,6 +101,16 @@ class CloudScopeTest(unittest.TestCase):
         self.assertIn("`: keepalive`", runtime)
         self.assertNotIn("made only of `data:` frames", runtime)
 
+    def test_the_file_list_can_be_held_to_one_folder(self):
+        # A product whose agent writes to out/ read the whole working directory to find its files;
+        # the list takes ?prefix=, and the reference has to say how it reads and what it refuses.
+        api = (SKILL_ROOT / "references" / "api-reference.md").read_text()
+        files = (SKILL_ROOT / "references" / "files-artifacts-and-rendering.md").read_text()
+        self.assertIn("`?prefix=out/` lists only the files in that folder and below it", api)
+        self.assertIn("(`outline.md`) is not in it", api)
+        self.assertIn("422\n`invalid_request`, `param: \"prefix\"`", api)
+        self.assertIn("`?prefix=site/`", files)
+
     def test_session_totals_and_latest_task_fields_are_told_apart(self):
         # A team reconciling its records found spend_usd summed over the session while elapsed was
         # the latest task's only; the examples show them side by side, so the reference has to say so.

@@ -23,7 +23,8 @@ download routes below exist as working code in the templates (`previewFile`, `si
 - The terminal response also names each produced file as a `container_file_citation` annotation
   whose `filename` is the relative path and whose `file_id` equals the list's `id`.
 - Files the task was given (`input_file`) are listed too, at the top level. Select outputs by the
-  folder the Harness instructions name (for example everything under `site/`).
+  folder the Harness instructions name (for example everything under `site/`): `?prefix=site/`
+  lists only that folder and below, so a large repository's other files never have to be read.
 
 ## Fetch bytes safely
 

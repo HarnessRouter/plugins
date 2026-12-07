@@ -509,6 +509,12 @@ is listed free).
 Every file in the session's working directory. `?changed=true` lists only the latest turn's new or
 changed files and adds `"changed": true, "produced": <n>`.
 
+`?prefix=out/` lists only the files in that folder and below it, `count` included; it combines with
+`?changed=true`, where `produced` stays the whole turn's count. `out`, `out/`, `./out/` and `/out`
+are the same folder, and a sibling whose name only starts the same (`outline.md`) is not in it. An
+empty folder is an empty list, not an error. A prefix with a `..` part is refused with 422
+`invalid_request`, `param: "prefix"`.
+
 ```json
 {"session_id": "hsess…", "count": 2,
  "files": [{"object": "file", "id": "cfile_…", "file_id": "cfile_…", "container_id": "hsess…",
